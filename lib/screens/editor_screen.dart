@@ -2,11 +2,15 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import '../core/canvas/borders.dart';
+import '../core/widgets/checkerboard.dart';
+import '../core/widgets/scroll.dart';
 import '../models/project.dart';
 
 class _Layer {
@@ -576,6 +580,9 @@ class EditorScreen extends StatefulWidget {
     required this.lang,
   });
 
+  /// Изменения, сохранённые из редактора (страницы, фон, формат).
+  static void Function(Project p)? onSave;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -586,6 +593,9 @@ class _EditorScreenState extends State<EditorScreen>
   late AnimationController _panelCtrl;
   late Animation<double> _panelAnim;
   final TransformationController _tc = TransformationController();
+  final ScrollController _formatsScroll = ScrollController();
+  bool _newProject = false;
+  final _orientBarScroll = ScrollController();
 
   bool _layersOpen = false;
   bool _moreOpen = false;
@@ -1029,6 +1039,8 @@ class _EditorScreenState extends State<EditorScreen>
   void dispose() {
     _panelCtrl.dispose();
     _tc.dispose();
+    _formatsScroll.dispose();
+    _orientBarScroll.dispose();
     super.dispose();
   }
 
@@ -1216,6 +1228,31 @@ class _EditorScreenState extends State<EditorScreen>
   void _toggleGrid() => setState(() => _gridOn = !_gridOn);
   void _setGridSize(double v) => setState(() => _gridSize = v);
   void _backupPage() => _settingsBackup = _page.snapshot();
+
+  /// Возвращает изменённый проект в главное меню (оно сохранит его в prefs).
+  void _closeWithResult() {
+    EditorScreen.onSave?.call(_buildProject());
+    Navigator.pop(context);
+  }
+
+  Project _buildProject() {
+    final w = widget.project;
+    final p = _pages.isNotEmpty ? _pages[_currentPageIndex] : _page;
+    return Project(
+      id: w.id,
+      name: p.name,
+      createdAt: w.createdAt,
+      kind: w.kind,
+      orientationWidth: p.width,
+      orientationHeight: p.height,
+      category: w.category,
+      deviceModelId: w.deviceModelId,
+      bgColor: p.gradientOn ? w.bgColor : p.bg,
+      customColor: p.customColor,
+      format: _format,
+      showFrame: p.frameOn,
+    );
+  }
 
   Future<Color?> _pickColor(Color initial) async {
     Color picked = initial;
@@ -1465,7 +1502,7 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() => _sidePanel = _sidePanel == 'shapes' ? 'none' : 'shapes');
   }
 
-  Future<void> _toggleMediaPanel() async {
+  void _toggleMediaPanel() async {
     final next = _sidePanel == 'media' ? 'none' : 'media';
     setState(() => _sidePanel = next);
     if (next == 'media') {
@@ -1730,26 +1767,29 @@ class _EditorScreenState extends State<EditorScreen>
       ),
       child: GridView.builder(
         padding: EdgeInsets.all(10 * scale),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.15,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 4,
+          mainAxisSpacing: 8 * scale,
+          crossAxisSpacing: 8 * scale,
+          childAspectRatio: 0.82,
         ),
         itemCount: _ShapeKind.values.length,
         itemBuilder: (ctx, i) {
           final kind = _ShapeKind.values[i];
           return InkWell(
-            borderRadius: BorderRadius.circular(12 * scale),
+            borderRadius: BorderRadius.circular(10 * scale),
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(kind.label)),
+                SnackBar(
+                  content: Text(kind.label),
+                  duration: const Duration(milliseconds: 900),
+                ),
               );
             },
             child: Container(
               decoration: BoxDecoration(
                 color: theme.cardColor,
-                borderRadius: BorderRadius.circular(12 * scale),
+                borderRadius: BorderRadius.circular(10 * scale),
                 border: Border.all(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
                 ),
@@ -1758,16 +1798,16 @@ class _EditorScreenState extends State<EditorScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox(
-                    width: 52 * scale,
-                    height: 52 * scale,
+                    width: 34 * scale,
+                    height: 34 * scale,
                     child: CustomPaint(painter: _ShapeIconPainter(kind)),
                   ),
                   SizedBox(height: 4 * scale),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4 * scale),
+                    padding: EdgeInsets.symmetric(horizontal: 2 * scale),
                     child: Text(
                       kind.label,
-                      style: TextStyle(fontSize: 11 * scale),
+                      style: TextStyle(fontSize: 9 * scale),
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1922,14 +1962,22 @@ class _EditorScreenState extends State<EditorScreen>
         ),
         actions: [
           IconButton(
+            iconSize: 26,
+            icon: const Icon(Icons.check),
+            tooltip: tr('save'),
+            onPressed: _closeWithResult,
+          ),
+          IconButton(
             iconSize: 28,
             icon: const Icon(Icons.settings_outlined),
+            tooltip: tr('settings'),
             onPressed: _openSettings,
           ),
           IconButton(
             iconSize: 28,
-            icon: const Icon(Icons.visibility_outlined),
-            onPressed: () {},
+            icon: Icon(_gridOn ? Icons.grid_on : Icons.grid_off),
+            tooltip: tr('grid'),
+            onPressed: _toggleGrid,
           ),
         ],
       ),
@@ -3101,100 +3149,178 @@ class _EditorScreenState extends State<EditorScreen>
     final scale = _scaleFor(context);
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
-        maxWidth: 60 * scale,
+        maxHeight: MediaQuery.of(context).size.height * 0.72,
+        maxWidth: 260 * scale,
       ),
       child: Material(
         color: theme.cardColor,
-        elevation: 6,
-        borderRadius: BorderRadius.circular(14),
+        elevation: 8,
+        borderRadius: BorderRadius.circular(16),
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
-              horizontal: 6 * scale, vertical: 8 * scale),
+              horizontal: 10 * scale, vertical: 10 * scale),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _moreIcon(
-                  icon: Icons.flip,
-                  tooltip: tr('flip_h'),
-                  active: _page.flipH,
-                  onTap: () => setState(() => _page.flipH = !_page.flipH)),
-              SizedBox(height: 4 * scale),
-              _moreIcon(
-                  icon: Icons.flip_camera_android,
-                  tooltip: tr('flip_v'),
-                  active: _page.flipV,
-                  onTap: () => setState(() => _page.flipV = !_page.flipV)),
-              SizedBox(height: 4 * scale),
-              _moreIcon(
-                  icon: Icons.grid_4x4,
-                  tooltip: tr('grid'),
-                  active: _gridOn,
-                  onTap: _toggleGrid),
-              if (_gridOn) ...[
-                SizedBox(height: 6 * scale),
-                Container(
-                  width: 40 * scale,
-                  height: 100 * scale,
-                  decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: RotatedBox(
-                    quarterTurns: 3,
-                    child: Slider(
-                      value: _gridSize,
-                      min: 5,
-                      max: 300,
-                      divisions: 59,
-                      onChanged: _setGridSize,
-                    ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                    4 * scale, 0, 4 * scale, 6 * scale),
+                child: Text(
+                  tr('more_title'),
+                  style: TextStyle(
+                    fontSize: 13 * scale,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
-              ],
-              SizedBox(height: 8 * scale),
-              _moreIcon(
-                  icon: Icons.invert_colors,
-                  tooltip: tr('invert'),
-                  active: _page.inverted,
-                  onTap: () =>
-                      setState(() => _page.inverted = !_page.inverted)),
-              SizedBox(height: 6 * scale),
+              ),
+              _moreRow(
+                icon: Icons.flip,
+                label: tr('flip_h'),
+                active: _page.flipH,
+                onTap: () => setState(() => _page.flipH = !_page.flipH),
+              ),
+              _moreRow(
+                icon: Icons.flip_camera_android,
+                label: tr('flip_v'),
+                active: _page.flipV,
+                onTap: () => setState(() => _page.flipV = !_page.flipV),
+              ),
+              _moreRow(
+                icon: _gridOn ? Icons.grid_on : Icons.grid_off,
+                label: tr('grid'),
+                active: _gridOn,
+                onTap: _toggleGrid,
+              ),
+              _moreRow(
+                icon: Icons.grid_4x4,
+                label: '${tr('grid_size')}: ${_gridSize.toInt()} px',
+                active: _gridOn,
+                onTap: _toggleGrid,
+              ),
+              Slider(
+                value: _gridSize.clamp(5, 300),
+                min: 5,
+                max: 300,
+                divisions: 59,
+                onChanged: _setGridSize,
+              ),
+              _moreRow(
+                icon: Icons.invert_colors,
+                label: tr('invert'),
+                active: _page.inverted,
+                onTap: () => setState(() => _page.inverted = !_page.inverted),
+              ),
               Divider(
-                  height: 12,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+              // Эффекты — с подписями.
               for (final g in groups)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 1 * scale),
-                  child: _moreIcon(
-                    icon: g.icon,
-                    tooltip: g.title,
-                    active: _isGroupActive(g),
-                    onTap: () => _openEffectGroup(g),
-                  ),
+                _moreRow(
+                  icon: g.icon,
+                  label: g.title,
+                  subtitle: g.description,
+                  active: _isGroupActive(g),
+                  onTap: () {
+                    setState(() => _moreOpen = false);
+                    _openEffectGroup(g);
+                  },
                 ),
               Divider(
-                  height: 12,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
-              _moreIcon(
-                  icon: Icons.layers_outlined,
-                  tooltip: tr('z_above'),
-                  active: (_currentLayer?.zMode ?? 0) == 1,
-                  onTap: _selectedLayerExists ? _cycleZMode : null),
-              SizedBox(height: 6 * scale),
-              _moreIcon(
-                  icon: Icons.visibility_outlined,
-                  tooltip: tr('visibility'),
-                  active: _currentLayer?.visible ?? false,
-                  onTap: _selectedLayerExists ? _toggleVisibility : null),
-              SizedBox(height: 6 * scale),
-              _moreIcon(
-                  icon: Icons.copy_outlined,
-                  tooltip: tr('duplicate'),
-                  active: false,
-                  onTap: _selectedLayerExists
-                      ? () => _duplicateLayer(_currentLayerIndex)
-                      : null),
+              _moreRow(
+                icon: Icons.layers_outlined,
+                label: tr('z_above'),
+                active: (_currentLayer?.zMode ?? 0) == 1,
+                onTap: _selectedLayerExists ? _cycleZMode : null,
+              ),
+              _moreRow(
+                icon: Icons.visibility_outlined,
+                label: tr('visibility'),
+                active: _currentLayer?.visible ?? false,
+                onTap: _selectedLayerExists ? _toggleVisibility : null,
+              ),
+              _moreRow(
+                icon: Icons.copy_outlined,
+                label: tr('duplicate'),
+                active: false,
+                onTap: _selectedLayerExists
+                    ? () => _duplicateLayer(_currentLayerIndex)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Строка пункта меню: иконка + название (+ описание) + индикатор.
+  Widget _moreRow({
+    required IconData icon,
+    required String label,
+    String? subtitle,
+    required bool active,
+    VoidCallback? onTap,
+  }) {
+    final theme = Theme.of(context);
+    final scale = _scaleFor(context);
+    final disabled = onTap == null;
+    return Material(
+      color: active
+          ? theme.colorScheme.primary.withValues(alpha: 0.15)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: 8 * scale, vertical: 9 * scale),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 20 * scale,
+                color: disabled
+                    ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
+                    : active
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
+              ),
+              SizedBox(width: 10 * scale),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13 * scale,
+                        color: disabled
+                            ? theme.colorScheme.onSurface
+                                .withValues(alpha: 0.4)
+                            : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 10 * scale,
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.45),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (active)
+                Icon(
+                  Icons.check,
+                  size: 16 * scale,
+                  color: theme.colorScheme.primary,
+                ),
             ],
           ),
         ),
@@ -3210,46 +3336,6 @@ class _EditorScreenState extends State<EditorScreen>
       }
     } catch (_) {}
     return false;
-  }
-
-  Widget _moreIcon({
-    required IconData icon,
-    required String tooltip,
-    required bool active,
-    VoidCallback? onTap,
-  }) {
-    final theme = Theme.of(context);
-    final disabled = onTap == null;
-    final scale = _scaleFor(context);
-    final s = 44 * scale;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Container(
-            width: s,
-            height: s,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: active
-                  ? theme.colorScheme.primary.withValues(alpha: 0.2)
-                  : null,
-            ),
-            child: Icon(
-              icon,
-              size: 22 * scale,
-              color: disabled
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
-                  : theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _orientBar() {
@@ -3298,12 +3384,20 @@ class _EditorScreenState extends State<EditorScreen>
                               width: w,
                               height: h,
                               decoration: BoxDecoration(
-                                color: _bgColorOf(p),
-                                border: Border.all(
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.4),
-                                ),
                                 borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: p.bg == BgColor.transparent &&
+                                        !p.gradientOn
+                                    ? const Checkerboard(cell: 4)
+                                    : ColoredBox(
+                                        color: p.gradientOn
+                                            ? (p.gradientStops.isNotEmpty
+                                                ? p.gradientStops.last.color
+                                                : _bgColorOf(p))
+                                            : _bgColorOf(p),
+                                      ),
                               ),
                             ),
                           ),
@@ -3798,8 +3892,8 @@ class _EditorScreenState extends State<EditorScreen>
           Text(tr('format'),
               style: const TextStyle(fontWeight: FontWeight.w600)),
           SizedBox(height: 8 * scale),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          HorizontalWheelScroll(
+            controller: _formatsScroll,
             child: Row(
               children: [
                 for (final f in ExportFormat.values) ...[
@@ -5040,6 +5134,7 @@ class _OrientationSheet extends StatefulWidget {
 
 class _OrientationSheetState extends State<_OrientationSheet> {
   final _nameCtrl = TextEditingController();
+  final _orientationSheetPresetsScroll = ScrollController();
   int _w = 1080;
   int _h = 1920;
 
@@ -5075,6 +5170,7 @@ class _OrientationSheetState extends State<_OrientationSheet> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _orientationSheetPresetsScroll.dispose();
     super.dispose();
   }
 
@@ -5182,8 +5278,8 @@ class _OrientationSheetState extends State<_OrientationSheet> {
             Text(tr('orientation'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            HorizontalWheelScroll(
+              controller: _orientationSheetPresetsScroll,
               child: Row(
                 children: [
                   for (int i = 0; i < _presets.length; i++) ...[
@@ -5952,27 +6048,20 @@ class _CanvasPainter extends CustomPainter {
 
     if (frameBorderMode != 0 && frameBorderThickness > 0) {
       final bp = Paint()
-        ..color = frameBorderColor.withValues(alpha: frameBorderOpacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = frameBorderThickness;
-      final oi = frameBorderThickness / 2;
-      final oR = Rect.fromLTRB(oi, oi, size.width - oi, size.height - oi);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(oR, Radius.circular(effectiveCorner + 20)),
+        ..color = frameBorderColor.withValues(alpha: frameBorderOpacity);
+      paintCanvasBorder(
+        canvas,
+        rect,
+        effectiveCorner,
+        frameBorderThickness,
+        BorderMode.values[frameBorderMode.clamp(0, 3)],
         bp,
       );
-      if (frameBorderMode == 1) {
-        final ii = frameBorderThickness * 3;
-        final iR = Rect.fromLTRB(ii, ii, size.width - ii, size.height - ii);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(iR, Radius.circular(effectiveCorner + 6)),
-          bp,
-        );
-      }
     }
   }
 
   void _paintLayerGroup(Canvas canvas, Size size, List<_Layer> ls) {
+    final rect = Offset.zero & size;
     for (final l in ls) {
       final dx = l.offsetX;
       final dy = l.offsetY;
@@ -5996,25 +6085,15 @@ class _CanvasPainter extends CustomPainter {
       } else if (l.type == 'border') {
         if (l.borderMode == 0 || l.borderThickness <= 0) continue;
         final bp = Paint()
-          ..color = l.borderColor.withValues(alpha: l.borderOpacity)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = l.borderThickness;
-        final oi = l.borderThickness / 2;
-        final oR = Rect.fromLTRB(
-            oi + dx, oi + dy, size.width - oi + dx, size.height - oi + dy);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(oR, Radius.circular(l.borderCorner + 20)),
+          ..color = l.borderColor.withValues(alpha: l.borderOpacity);
+        paintCanvasBorder(
+          canvas,
+          rect,
+          l.borderCorner,
+          l.borderThickness,
+          BorderMode.values[l.borderMode.clamp(0, 3)],
           bp,
         );
-        if (l.borderMode == 1) {
-          final ii = l.borderThickness * 3;
-          final iR = Rect.fromLTRB(
-              ii + dx, ii + dy, size.width - ii + dx, size.height - ii + dy);
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(iR, Radius.circular(l.borderCorner + 6)),
-            bp,
-          );
-        }
       } else {
         canvas.drawRect(
           Offset.zero & size,

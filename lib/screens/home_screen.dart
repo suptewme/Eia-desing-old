@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/l10n.dart';
+import '../core/widgets/checkerboard.dart';
+import '../core/widgets/scroll.dart';
 import '../models/project.dart';
 import 'editor_screen.dart';
 
@@ -28,66 +31,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _selected = {};
   bool get _selectionMode => _selected.isNotEmpty;
 
-  static const _t = {
-    'ru': {
-      'app_title': 'Мои проекты',
-      'empty': 'Проектов пока нет',
-      'delete': 'Удалить',
-      'cancel': 'Отмена',
-      'delete_confirm': 'Удалить проект?',
-      'delete_confirm_many': 'Удалить выбранные?',
-      'new_project': 'Новый проект',
-      'new_element': 'Новый элемент',
-      'name': 'Название',
-      'orientation': 'Ориентация',
-      'device': 'Устройство',
-      'bg': 'Фон',
-      'white': 'Белый',
-      'black': 'Чёрный',
-      'custom': 'Свой',
-      'transparent': 'Прозрачный',
-      'create': 'Создать',
-      'custom_size': 'Свой размер',
-      'project_kind': 'Проект',
-      'element_kind': 'Элемент',
-      'format': 'Формат',
-      'no_preset': 'Без макета',
-      'duplicate': 'Дублировать',
-      'export': 'Экспорт',
-      'selected': 'Выбрано',
-      'in_dev': 'В разработке',
-    },
-    'en': {
-      'app_title': 'My Projects',
-      'empty': 'No projects yet',
-      'delete': 'Delete',
-      'cancel': 'Cancel',
-      'delete_confirm': 'Delete project?',
-      'delete_confirm_many': 'Delete selected?',
-      'new_project': 'New project',
-      'new_element': 'New element',
-      'name': 'Name',
-      'orientation': 'Orientation',
-      'device': 'Device',
-      'bg': 'Background',
-      'white': 'White',
-      'black': 'Black',
-      'custom': 'Custom',
-      'transparent': 'Transparent',
-      'create': 'Create',
-      'custom_size': 'Custom size',
-      'project_kind': 'Project',
-      'element_kind': 'Element',
-      'format': 'Format',
-      'no_preset': 'No preset',
-      'duplicate': 'Duplicate',
-      'export': 'Export',
-      'selected': 'Selected',
-      'in_dev': 'Coming soon',
-    },
-  };
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  String tr(String key) => _t[widget.lang]?[key] ?? key;
+  String tr(String key) => L10n.tr(widget.lang, key);
 
   @override
   void initState() {
@@ -128,12 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _saveProjects();
     await _ensureFolder(result);
     if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => EditorScreen(project: result, lang: widget.lang),
-      ),
-    );
+    _openEditor(result);
   }
 
   Future<void> _ensureFolder(Project p) async {
@@ -187,13 +128,21 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _selected.clear());
   }
 
-  void _openEditor(Project p) {
-    Navigator.push(
-      context,
+  /// Возвращаем обновлённый проект из редактора и сохраняем его.
+  Future<void> _openEditor(Project p) async {
+    EditorScreen.onSave = (updated) {
+      final i = projects.indexWhere((x) => x.id == updated.id);
+      if (i >= 0) {
+        setState(() => projects[i] = updated);
+        _saveProjects();
+      }
+    };
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => EditorScreen(project: p, lang: widget.lang),
       ),
     );
+    EditorScreen.onSave = null;
   }
 
   Future<void> _deleteSelected() async {
@@ -276,10 +225,156 @@ class _HomeScreenState extends State<HomeScreen> {
     return '$total px';
   }
 
+
+  // ---------------------------------------------------------------- Side menu
+
+  void _openInfoScreen(_InfoPage page) {
+    Navigator.of(context).pop(); // закрываем drawer
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _InfoScreen(page: page, lang: widget.lang),
+      ),
+    );
+  }
+
+  Widget _drawer() {
+    final theme = Theme.of(context);
+    return Drawer(
+      backgroundColor: theme.colorScheme.surface,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            // Заголовок.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.design_services, size: 26),
+                  const SizedBox(width: 10),
+                  Text(
+                    tr('settings'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _drawerGroup(
+              children: [
+                _drawerTile(
+                  icon: Icons.auto_awesome,
+                  title: 'EiaDesign',
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openInfoScreen(_InfoPage.about),
+                ),
+              ],
+            ),
+            _drawerGroup(
+              children: [
+                _drawerTile(
+                  icon: Icons.system_update_alt,
+                  title: tr('updates'),
+                  subtitle: tr('updates_desc'),
+                  onTap: () => _openInfoScreen(_InfoPage.updates),
+                ),
+              ],
+            ),
+            _drawerGroup(
+              children: [
+                _drawerTile(
+                  icon: Icons.language,
+                  title: tr('language'),
+                  trailing: Text(widget.lang.toUpperCase()),
+                  onTap: widget.onToggleLang,
+                ),
+                _drawerTile(
+                  icon: Icons.help_outline,
+                  title: tr('help'),
+                  onTap: () => _openInfoScreen(_InfoPage.help),
+                ),
+                _drawerTile(
+                  icon: Icons.info_outline,
+                  title: tr('about'),
+                  onTap: () => _openInfoScreen(_InfoPage.about),
+                ),
+              ],
+            ),
+            _drawerGroup(
+              children: [
+                _drawerTile(
+                  icon: Icons.bug_report_outlined,
+                  title: tr('report_issue'),
+                  onTap: () => _openInfoScreen(_InfoPage.report),
+                ),
+                _drawerTile(
+                  icon: Icons.lightbulb_outline,
+                  title: tr('suggest_feature'),
+                  onTap: () => _openInfoScreen(_InfoPage.suggest),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.settings_outlined),
+                label: Text(tr('all_settings')),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: () => _openInfoScreen(_InfoPage.allSettings),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerGroup({required List<Widget> children}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Material(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      ),
+    );
+  }
+
+  Widget _drawerTile({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    VoidCallback? onTap,
+    Color? iconColor,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: iconColor),
+      title: Text(title),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: const TextStyle(fontSize: 12),
+            ),
+      trailing: trailing,
+      onTap: onTap,
+    );
+  }
+
+  // ------------------------------------------------------------------ Build
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: _drawer(),
       appBar: _selectionMode
           ? AppBar(
               leading: IconButton(
@@ -309,16 +404,33 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             )
           : AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.menu),
+                tooltip: tr('settings'),
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
               title: Text(tr('app_title')),
               centerTitle: false,
             ),
       body: projects.isEmpty
           ? Center(
-              child: Text(
-                tr('empty'),
-                style: TextStyle(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.dashboard_customize_outlined,
+                    size: 56,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr('empty'),
+                    style: TextStyle(
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ],
               ),
             )
           : ListView.separated(
@@ -454,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.settings_outlined),
-                            onPressed: () {},
+                            onPressed: () => _openEditor(p),
                           ),
                         ],
                       ],
@@ -469,12 +581,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _fabBar() {
-    final theme = Theme.of(context);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _circleButton(icon: Icons.translate, onTap: widget.onToggleLang),
-        const SizedBox(width: 20),
+        _pillButton(
+          icon: Icons.play_circle_outline,
+          label: tr('tutorials'),
+          onTap: () => _openInfoScreen(_InfoPage.tutorials),
+        ),
         FloatingActionButton(
           onPressed: _addProject,
           backgroundColor: const Color(0xFF3DDC84),
@@ -482,14 +596,42 @@ class _HomeScreenState extends State<HomeScreen> {
           shape: const CircleBorder(),
           child: const Icon(Icons.add, size: 32),
         ),
-        const SizedBox(width: 20),
-        _circleButton(
-          icon: theme.brightness == Brightness.dark
-              ? Icons.light_mode_outlined
-              : Icons.dark_mode_outlined,
-          onTap: widget.onToggleTheme,
+        _pillButton(
+          icon: Icons.auto_awesome_mosaic_outlined,
+          label: tr('templates'),
+          onTap: () => _openInfoScreen(_InfoPage.templates),
         ),
       ],
+    );
+  }
+
+  Widget _pillButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Material(
+        color: Theme.of(context).cardColor,
+        shape: const StadiumBorder(),
+        elevation: 2,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(width: 6),
+                Text(label, style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -553,32 +695,22 @@ class _HomeScreenState extends State<HomeScreen> {
       width: w,
       height: h,
       decoration: BoxDecoration(
-        color: color,
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
         ),
-        borderRadius: BorderRadius.circular(4),
       ),
-    );
-  }
-
-  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.cardColor,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Icon(icon, size: 24),
-        ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: p.bgColor == BgColor.transparent
+            ? const Checkerboard(cell: 5)
+            : ColoredBox(color: color),
       ),
     );
   }
 }
+
+// =============================================================== Create sheet
 
 class _CreateProjectSheet extends StatefulWidget {
   final String lang;
@@ -596,6 +728,8 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
   int _customColor = 0xFF3DDC84;
   ProjectKind _kind = ProjectKind.project;
   ExportFormat _format = ExportFormat.png;
+  final _presetsCtrl = ScrollController();
+  final _formatsCtrl = ScrollController();
 
   static const List<Map<String, int>> _presets = [
     {'w': 16, 'h': 9},
@@ -605,53 +739,20 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
     {'w': 4, 'h': 3},
   ];
 
-  static const _t = {
-    'ru': {
-      'new_project': 'Новый проект',
-      'new_element': 'Новый элемент',
-      'name': 'Название',
-      'orientation': 'Ориентация',
-      'device': 'Устройство',
-      'bg': 'Фон',
-      'white': 'Белый',
-      'black': 'Чёрный',
-      'custom': 'Свой',
-      'transparent': 'Прозрачный',
-      'cancel': 'Отмена',
-      'create': 'Создать',
-      'custom_size': 'Свой размер',
-      'project_kind': 'Проект',
-      'element_kind': 'Элемент',
-      'format': 'Формат',
-      'in_dev': 'В разработке',
-    },
-    'en': {
-      'new_project': 'New project',
-      'new_element': 'New element',
-      'name': 'Name',
-      'orientation': 'Orientation',
-      'device': 'Device',
-      'bg': 'Background',
-      'white': 'White',
-      'black': 'Black',
-      'custom': 'Custom',
-      'transparent': 'Transparent',
-      'cancel': 'Cancel',
-      'create': 'Create',
-      'custom_size': 'Custom size',
-      'project_kind': 'Project',
-      'element_kind': 'Element',
-      'format': 'Format',
-      'in_dev': 'Coming soon',
-    },
-  };
-
-  String tr(String key) => _t[widget.lang]?[key] ?? key;
+  String tr(String key) => L10n.tr(widget.lang, key);
 
   @override
   void initState() {
     super.initState();
     _initRootFolder();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _presetsCtrl.dispose();
+    _formatsCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _initRootFolder() async {
@@ -675,12 +776,6 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
     }
     final docs = await getApplicationDocumentsDirectory();
     return '${docs.path}/eiaproject';
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _pickCustomColor() async {
@@ -878,8 +973,8 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
                               style: const TextStyle(
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 8),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
+                          HorizontalWheelScroll(
+                            controller: _presetsCtrl,
                             child: Row(
                               children: [
                                 for (int i = 0; i < _presets.length; i++) ...[
@@ -901,17 +996,32 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
                           Container(
                             height: 96,
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: theme.cardColor,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.12),
+                              ),
                             ),
                             alignment: Alignment.center,
-                            child: Text(
-                              tr('in_dev'),
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.devices_other,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.4),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  tr('in_dev'),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.6),
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -959,8 +1069,8 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
             Text(tr('format'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            HorizontalWheelScroll(
+              controller: _formatsCtrl,
               child: Row(
                 children: [
                   for (final f in ExportFormat.values) ...[
@@ -1042,7 +1152,8 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: selected
@@ -1205,7 +1316,10 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: isTransparent
-                    ? CustomPaint(painter: _CheckerPainter())
+                    ? const ClipRRect(
+                        borderRadius: BorderRadius.all(Radius.circular(5)),
+                        child: Checkerboard(cell: 5),
+                      )
                     : null,
               ),
               const SizedBox(height: 4),
@@ -1220,23 +1334,267 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
   }
 }
 
-class _CheckerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    const cell = 6.0;
-    final light = Paint()..color = Colors.white;
-    final dark = Paint()..color = Colors.grey.shade400;
-    for (double y = 0; y < size.height; y += cell) {
-      for (double x = 0; x < size.width; x += cell) {
-        final isDark = ((x / cell).floor() + (y / cell).floor()) % 2 == 0;
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, cell, cell),
-          isDark ? dark : light,
-        );
-      }
+// ============================================================== Info screens
+
+enum _InfoPage {
+  tutorials,
+  templates,
+  report,
+  suggest,
+  help,
+  about,
+  allSettings,
+  updates,
+}
+
+class _InfoScreen extends StatelessWidget {
+  final _InfoPage page;
+  final String lang;
+  const _InfoScreen({required this.page, required this.lang});
+
+  String tr(String key) => L10n.tr(lang, key);
+
+  String get _title {
+    switch (page) {
+      case _InfoPage.tutorials:
+        return tr('tutorials');
+      case _InfoPage.templates:
+        return tr('templates');
+      case _InfoPage.report:
+        return tr('report_issue');
+      case _InfoPage.suggest:
+        return tr('suggest_feature');
+      case _InfoPage.help:
+        return tr('help');
+      case _InfoPage.about:
+        return tr('about');
+      case _InfoPage.allSettings:
+        return tr('all_settings');
+      case _InfoPage.updates:
+        return tr('updates');
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_title)),
+      body: switch (page) {
+        _InfoPage.tutorials => _emptyState(
+            Icons.play_circle_outline,
+            tr('no_tutorials'),
+          ),
+        _InfoPage.templates => _emptyState(
+            Icons.auto_awesome_mosaic_outlined,
+            tr('no_templates'),
+          ),
+        _InfoPage.help => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(tr('help_text'),
+                style: const TextStyle(fontSize: 15, height: 1.6)),
+          ),
+        _InfoPage.about => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF3DDC84),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'E',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Text(
+                      'EiaDesign',
+                      style: TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(tr('app_desc')),
+                const SizedBox(height: 8),
+                Text('${tr('version')}: 1.0.0'),
+              ],
+            ),
+          ),
+        _InfoPage.report || _InfoPage.suggest => _MessageForm(
+            hint: tr('issue_hint'),
+            sendLabel: tr('save'),
+            subject:
+                '${tr('mail_subject')}: ${page == _InfoPage.report ? tr('report_issue') : tr('suggest_feature')}',
+            onSent: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('save'))),
+              );
+              Navigator.pop(context);
+            },
+          ),
+        _InfoPage.allSettings => _AllSettings(lang: lang),
+        _InfoPage.updates => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.check_circle,
+                        color: Color(0xFF3DDC84)),
+                    const SizedBox(width: 8),
+                    Text(tr('updates'),
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(tr('updates_desc')),
+                const SizedBox(height: 16),
+                Text('${tr('version')}: 1.0.0',
+                    style: TextStyle(
+                        color: Colors.grey.withValues(alpha: 0.8))),
+              ],
+            ),
+          ),
+      },
+    );
+  }
+
+  Widget _emptyState(IconData icon, String text) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 64, color: Colors.grey.withValues(alpha: 0.6)),
+          const SizedBox(height: 12),
+          Text(text, style: const TextStyle(fontSize: 15)),
+          const SizedBox(height: 4),
+          Text(tr('coming_soon'),
+              style: TextStyle(color: Colors.grey.withValues(alpha: 0.7))),
+        ],
+      ),
+    );
+  }
+}
+
+class _AllSettings extends StatelessWidget {
+  final String lang;
+  const _AllSettings({required this.lang});
+
+  String tr(String key) => L10n.tr(lang, key);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<SharedPreferences>(
+      future: SharedPreferences.getInstance(),
+      builder: (context, snap) {
+        final prefs = snap.data;
+        final isDark = prefs?.getBool('isDark') ?? true;
+        final currentLang = prefs?.getString('lang') ?? lang;
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: Text(tr('dark_theme')),
+              value: isDark,
+              onChanged: (v) => prefs?.setBool('isDark', v),
+            ),
+            ListTile(
+              leading: const Icon(Icons.language),
+              title: Text(tr('language')),
+              trailing: Text(
+                currentLang.toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: () => prefs?.setString(
+                'lang',
+                currentLang == 'ru' ? 'en' : 'ru',
+              ),
+            ),
+            const Divider(height: 24),
+            ListTile(
+              leading: const Icon(Icons.system_update_alt),
+              title: Text(tr('updates')),
+              subtitle: Text(tr('updates_desc')),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(tr('version')),
+              trailing: const Text('1.0.0'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MessageForm extends StatefulWidget {
+  final String hint;
+  final String sendLabel;
+  final String subject;
+  final VoidCallback onSent;
+  const _MessageForm({
+    required this.hint,
+    required this.sendLabel,
+    required this.subject,
+    required this.onSent,
+  });
+
+  @override
+  State<_MessageForm> createState() => _MessageFormState();
+}
+
+class _MessageFormState extends State<_MessageForm> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          TextField(
+            controller: _ctrl,
+            maxLines: 8,
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () {
+                if (_ctrl.text.trim().isEmpty) return;
+                widget.onSent();
+              },
+              child: Text(widget.sendLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
