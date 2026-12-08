@@ -2021,56 +2021,68 @@ class _EditorScreenState extends State<EditorScreen>
                         child: SizedBox(
                           width: canvasSize,
                           height: canvasSize / _page.aspect,
-                          child: Transform.flip(
-                            flipX: _page.flipH,
-                            flipY: _page.flipV,
-                            child: ColorFiltered(
-                              colorFilter:
-                                  ColorFilter.matrix(_buildColorMatrix()),
-                              child: CustomPaint(
-                                painter: _CanvasPainter(
-                                  bgColor: _bgColorOf(_page),
-                                  layers: _layers,
-                                  gridOn: _gridOn,
-                                  gridSize: _gridSize,
-                                  corner: _page.corner,
-                                  frameOn: _page.frameOn,
-                                  frameThickness: _page.frameThickness,
-                                  frameColor: _page.frameColor,
-                                  frameOpacity: _page.frameOpacity,
-                                  frameBorderMode: _page.frameBorderMode,
-                                  frameBorderThickness:
-                                      _page.frameBorderThickness,
-                                  frameBorderOpacity:
-                                      _page.frameBorderOpacity,
-                                  frameBorderCorner: _page.frameBorderCorner,
-                                  frameBorderColor: _page.frameBorderColor,
-                                  gradientOn: _page.gradientOn,
-                                  gradientType: _page.gradientType,
-                                  gradientAngle: _page.gradientAngle,
-                                  gradientCenterX: _page.gradientCenterX,
-                                  gradientCenterY: _page.gradientCenterY,
-                                  gradientStops: _page.gradientStops,
-                                  vignetteAmount: _page.vignetteAmount,
-                                  vignetteRadius: _page.vignetteRadius,
-                                  vignetteSoftness: _page.vignetteSoftness,
-                                  vignetteRoundness:
-                                      _page.vignetteRoundness,
-                                  vignetteX: _page.vignetteX,
-                                  vignetteY: _page.vignetteY,
-                                  vignetteCenter: _page.vignetteCenter,
-                                  vignetteColor:
-                                      Color(_page.vignetteColor),
-                                  vignetteShape: _page.vignetteShape,
-                                  grainAmount: _page.grainAmount,
-                                  grainSize: _page.grainSize,
-                                  grainContrast: _page.grainContrast,
-                                  chromaAmount: _page.chromaAmount,
-                                  chromaAngle: _page.chromaAngle,
-                                  chromaRadius: _page.chromaRadius,
-                                  chromaRadial: _page.chromaRadial,
+                          child: ClipRect(
+                            child: Stack(
+                              children: [
+                                // Checkerboard for a transparent background.
+                                if (_page.bg == BgColor.transparent)
+                                  const Positioned.fill(
+                                      child: Checkerboard(cell: 12)),
+                                Positioned.fill(
+                                  child: Transform.flip(
+                                    flipX: _page.flipH,
+                                    flipY: _page.flipV,
+                                    child: ColorFiltered(
+                                      colorFilter: ColorFilter.matrix(
+                                          _buildColorMatrix()),
+                                      child: CustomPaint(
+                                        painter: _CanvasPainter(
+                                          bgColor: _bgColorOf(_page),
+                                          layers: _layers,
+                                          gridOn: _gridOn,
+                                          gridSize: _gridSize,
+                                          corner: _page.corner,
+                                          frameOn: _page.frameOn,
+                                          frameThickness: _page.frameThickness,
+                                          frameColor: _page.frameColor,
+                                          frameOpacity: _page.frameOpacity,
+                                          frameBorderMode: _page.frameBorderMode,
+                                          frameBorderThickness:
+                                              _page.frameBorderThickness,
+                                          frameBorderOpacity:
+                                              _page.frameBorderOpacity,
+                                          frameBorderCorner: _page.frameBorderCorner,
+                                          frameBorderColor: _page.frameBorderColor,
+                                          gradientOn: _page.gradientOn,
+                                          gradientType: _page.gradientType,
+                                          gradientAngle: _page.gradientAngle,
+                                          gradientCenterX: _page.gradientCenterX,
+                                          gradientCenterY: _page.gradientCenterY,
+                                          gradientStops: _page.gradientStops,
+                                          vignetteAmount: _page.vignetteAmount,
+                                          vignetteRadius: _page.vignetteRadius,
+                                          vignetteSoftness: _page.vignetteSoftness,
+                                          vignetteRoundness:
+                                              _page.vignetteRoundness,
+                                          vignetteX: _page.vignetteX,
+                                          vignetteY: _page.vignetteY,
+                                          vignetteCenter: _page.vignetteCenter,
+                                          vignetteColor:
+                                              Color(_page.vignetteColor),
+                                          vignetteShape: _page.vignetteShape,
+                                          grainAmount: _page.grainAmount,
+                                          grainSize: _page.grainSize,
+                                          grainContrast: _page.grainContrast,
+                                          chromaAmount: _page.chromaAmount,
+                                          chromaAngle: _page.chromaAngle,
+                                          chromaRadius: _page.chromaRadius,
+                                          chromaRadial: _page.chromaRadial,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
@@ -5070,33 +5082,40 @@ class _EditorScreenState extends State<EditorScreen>
                     icon: Icons.category_outlined,
                     tooltip: tr('shape'),
                     active: _sidePanel == 'shapes',
+                    label: tr('shape'),
                     onTap: _toggleShapePanel,
                   ),
                   _iconOnlyButton(
                     icon: Icons.perm_media_outlined,
                     tooltip: tr('media'),
                     active: _sidePanel == 'media',
+                    label: tr('media'),
                     onTap: _toggleMediaPanel,
                   ),
                   _iconOnlyButton(
                       icon: Icons.widgets_outlined,
                       tooltip: tr('element'),
+                      label: tr('element'),
                       onTap: () {}),
                   _iconOnlyButton(
                       icon: Icons.text_fields,
                       tooltip: tr('text'),
+                      label: tr('text'),
                       onTap: () {}),
                   _iconOnlyButton(
                       icon: Icons.gesture,
                       tooltip: tr('vector'),
+                      label: tr('vector'),
                       onTap: () {}),
                   _iconOnlyButton(
                       icon: Icons.grid_on,
                       tooltip: tr('pixel'),
+                      label: tr('pixel'),
                       onTap: () {}),
                   _iconOnlyButton(
                       icon: Icons.auto_fix_high,
                       tooltip: tr('effects'),
+                      label: tr('effects'),
                       onTap: () {}),
                 ],
               ),
@@ -5111,39 +5130,55 @@ class _EditorScreenState extends State<EditorScreen>
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    String? label,
     bool active = false,
   }) {
     final theme = Theme.of(context);
     final scale = _scaleFor(context);
-    final s = 52 * scale;
+    final s = 56 * scale;
     return Tooltip(
       message: tooltip,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: 4,
-            height: active ? 28 * scale : 0,
-            decoration: BoxDecoration(
-              color: active ? theme.colorScheme.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          SizedBox(width: 6 * scale),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: onTap,
-              child: SizedBox(
-                width: s,
-                height: s,
-                child: Icon(icon, size: 30 * scale),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 2 * scale),
+        child: Material(
+          color: active
+              ? theme.colorScheme.primary.withValues(alpha: 0.15)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: SizedBox(
+              width: s,
+              height: s + 14 * scale,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 24 * scale,
+                    color: active ? theme.colorScheme.primary : null,
+                  ),
+                  if (label != null) ...[
+                    SizedBox(height: 2 * scale),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 9 * scale,
+                        color: active
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface
+                                .withValues(alpha: 0.65),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
