@@ -896,27 +896,7 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _kindButton(
-                    label: tr('project_kind'),
-                    icon: Icons.folder_outlined,
-                    selected: isProject,
-                    onTap: () => setState(() => _kind = ProjectKind.project),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _kindButton(
-                    label: tr('element_kind'),
-                    icon: Icons.widgets_outlined,
-                    selected: !isProject,
-                    onTap: () => setState(() => _kind = ProjectKind.element),
-                  ),
-                ),
-              ],
-            ),
+            _kindToggle(isProject),
             const SizedBox(height: 16),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
@@ -1133,38 +1113,84 @@ class _CreateProjectSheetState extends State<_CreateProjectSheet> {
     );
   }
 
-  Widget _kindButton({
+  /// Сегментированная панель «Проект / Элемент» с «переезжающим» выделением.
+  Widget _kindToggle(bool isProject) {
+    final theme = Theme.of(context);
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+        ),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment:
+                isProject ? Alignment.centerLeft : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.colorScheme.primary),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: _kindSegment(
+                  label: tr('project_kind'),
+                  icon: Icons.folder_outlined,
+                  selected: isProject,
+                  onTap: () => setState(() => _kind = ProjectKind.project),
+                ),
+              ),
+              Expanded(
+                child: _kindSegment(
+                  label: tr('element_kind'),
+                  icon: Icons.widgets_outlined,
+                  selected: !isProject,
+                  onTap: () => setState(() => _kind = ProjectKind.element),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kindSegment({
     required String label,
     required IconData icon,
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: selected
-              ? theme.colorScheme.primary.withValues(alpha: 0.2)
-              : theme.scaffoldBackgroundColor,
-          border: Border.all(
-            color: selected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurface.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 17),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
           ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 14)),
-          ],
-        ),
+        ],
       ),
     );
   }
