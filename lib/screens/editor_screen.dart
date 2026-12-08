@@ -594,7 +594,6 @@ class _EditorScreenState extends State<EditorScreen>
   late Animation<double> _panelAnim;
   final TransformationController _tc = TransformationController();
   final ScrollController _formatsScroll = ScrollController();
-  bool _newProject = false;
   final _orientBarScroll = ScrollController();
 
   bool _layersOpen = false;
@@ -647,6 +646,15 @@ class _EditorScreenState extends State<EditorScreen>
       _currentPageIndex = 0;
     }
     return _pages[_currentPageIndex];
+  }
+
+  /// Реордер в UI (список показан инвертировано): переводим в индексы модели.
+  void _onLayerReorder(int oldDisplay, int newDisplay) {
+    final n = _layers.length;
+    var target = newDisplay;
+    if (target > oldDisplay) target -= 1;
+    if (target == oldDisplay || target < 0 || target >= n) return;
+    _reorderLayer(n - 1 - oldDisplay, n - 1 - target);
   }
 
   static const Map<String, Map<String, String>> _trMap = {
@@ -4426,15 +4434,16 @@ class _EditorScreenState extends State<EditorScreen>
                     buildDefaultDragHandles: false,
                     itemCount: _layers.length,
                     // ignore: deprecated_member_use
-                    onReorder: (oldI, newI) => _reorderLayer(oldI, newI),
+                    onReorder: (oldI, newI) => _onLayerReorder(oldI, newI),
                     itemBuilder: (ctx, i) {
-                      final l = _layers[i];
-                      final selected = i == _currentLayerIndex;
+                      final l = _layers[_layers.length - 1 - i];
+                      final selected =
+                          _layers.length - 1 - i == _currentLayerIndex;
                       return ReorderableDelayedDragStartListener(
                         key: ValueKey(l.id),
                         index: i,
                         child: GestureDetector(
-                          onTap: () => _selectLayer(i),
+                          onTap: () => _selectLayer(_layers.length - 1 - i),
                           child: Container(
                             width: 64 * scale,
                             margin: EdgeInsets.only(right: 8 * scale),
@@ -4465,6 +4474,9 @@ class _EditorScreenState extends State<EditorScreen>
                                             : _MainIconPainter(l),
                                   ),
                                 ),
+                                if (!l.visible)
+                                  Icon(Icons.visibility_off,
+                                      size: 12 * scale, color: Colors.red),
                                 SizedBox(height: 2 * scale),
                                 Text(
                                   l.name,
@@ -4885,20 +4897,31 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Widget _collapsedBar() {
+    final theme = Theme.of(context);
     final scale = _scaleFor(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          8 * scale, 4 * scale, 8 * scale, 12 * scale),
+          10 * scale, 8 * scale, 10 * scale, 10 * scale),
       child: Row(
         children: [
-          _barButton(icon: Icons.undo, onTap: _undo),
-          _barButton(icon: Icons.redo, onTap: _redo),
-          SizedBox(width: 6 * scale),
+          _barButton(icon: Icons.undo, tooltip: tr('undo'), onTap: _undo),
+          SizedBox(width: 2 * scale),
+          _barButton(icon: Icons.redo, tooltip: tr('redo'), onTap: _redo),
+          SizedBox(width: 8 * scale),
+          Container(
+            width: 1,
+            height: 24 * scale,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
+          ),
+          SizedBox(width: 8 * scale),
           _orientationBox(),
+          SizedBox(width: 6 * scale),
           _listBox(),
           const Spacer(),
-          _barButton(
+          // «+» рисуется FAB-ом поверх панели — оставляем место.
+          SizedBox(width: 76 * scale),          _barButton(
             icon: Icons.layers_outlined,
+            tooltip: tr('layers'),
             onTap: () => setState(() {
               _layersOpen = !_layersOpen;
               if (_layersOpen) {
@@ -4908,12 +4931,13 @@ class _EditorScreenState extends State<EditorScreen>
             }),
             active: _layersOpen,
           ),
+          SizedBox(width: 2 * scale),
           _barButton(
             icon: Icons.more_vert,
+            tooltip: tr('more_title'),
             onTap: () => setState(() => _moreOpen = !_moreOpen),
             active: _moreOpen,
           ),
-          SizedBox(width: 80 * scale),
         ],
       ),
     );
@@ -4925,24 +4949,21 @@ class _EditorScreenState extends State<EditorScreen>
     return Tooltip(
       message: tr('layers_list'),
       child: Material(
-        color: Colors.transparent,
+        color: _listOpen
+            ? theme.colorScheme.primary.withValues(alpha: 0.15)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           onTap: () => setState(() => _listOpen = !_listOpen),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-                horizontal: 8 * scale, vertical: 6 * scale),
-            margin: EdgeInsets.only(left: 6 * scale),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _listOpen
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                width: 2,
-              ),
-              borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            width: 42 * scale,
+            height: 42 * scale,
+            child: Icon(
+              Icons.format_list_bulleted,
+              size: 22 * scale,
+              color: _listOpen ? theme.colorScheme.primary : null,
             ),
-            child: Icon(Icons.list_alt, size: 22 * scale),
           ),
         ),
       ),
@@ -4955,9 +4976,12 @@ class _EditorScreenState extends State<EditorScreen>
     return Tooltip(
       message: tr('orientation'),
       child: Material(
-        color: Colors.transparent,
+        color: _orientOpen
+            ? theme.colorScheme.primary.withValues(alpha: 0.15)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           onTap: () => setState(() {
             _orientOpen = !_orientOpen;
             if (_orientOpen) {
@@ -4965,20 +4989,14 @@ class _EditorScreenState extends State<EditorScreen>
               _layersOpen = false;
             }
           }),
-          child: Container(
-            width: 30 * scale,
-            height: 40 * scale,
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _orientOpen
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                width: 2,
-              ),
-              borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            width: 42 * scale,
+            height: 42 * scale,
+            child: Icon(
+              Icons.aspect_ratio,
+              size: 22 * scale,
+              color: _orientOpen ? theme.colorScheme.primary : null,
             ),
-            alignment: Alignment.center,
-            child: Icon(Icons.add, size: 18 * scale),
           ),
         ),
       ),
@@ -4987,22 +5005,35 @@ class _EditorScreenState extends State<EditorScreen>
 
   Widget _barButton({
     required IconData icon,
+    required String tooltip,
     required VoidCallback onTap,
     bool active = false,
   }) {
     final theme = Theme.of(context);
     final scale = _scaleFor(context);
-    return IconButton(
-      onPressed: onTap,
-      icon: Icon(
-        icon,
+    return Tooltip(
+      message: tooltip,
+      child: Material(
         color: active
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface.withValues(alpha: 0.85),
+            ? theme.colorScheme.primary.withValues(alpha: 0.15)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42 * scale,
+            height: 42 * scale,
+            child: Icon(
+              icon,
+              size: 24 * scale,
+              color: active
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
       ),
-      iconSize: 30 * scale,
-      padding: EdgeInsets.all(6 * scale),
-      constraints: const BoxConstraints(),
     );
   }
 
