@@ -595,6 +595,7 @@ class _EditorScreenState extends State<EditorScreen>
   final TransformationController _tc = TransformationController();
   final ScrollController _formatsScroll = ScrollController();
   final _orientBarScroll = ScrollController();
+  final _layersScroll = ScrollController();
 
   bool _layersOpen = false;
   bool _moreOpen = false;
@@ -1048,6 +1049,7 @@ class _EditorScreenState extends State<EditorScreen>
     _panelCtrl.dispose();
     _tc.dispose();
     _formatsScroll.dispose();
+    _layersScroll.dispose();
     _orientBarScroll.dispose();
     super.dispose();
   }
@@ -3362,16 +3364,18 @@ class _EditorScreenState extends State<EditorScreen>
     final theme = Theme.of(context);
     final scale = _scaleFor(context);
     return Container(
-      height: 128 * scale,
+      height: 136 * scale,
       color: theme.cardColor,
       padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 8 * scale),
       child: Row(
         children: [
           Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _pages.length,
-              itemBuilder: (ctx, i) {
+            child: HorizontalWheelScroll(
+              controller: _orientBarScroll,
+              child: Row(
+              children: [
+              for (int i = 0; i < _pages.length; i++)
+                Builder(builder: (ctx) {
                 final p = _pages[i];
                 final selected = i == _currentPageIndex;
                 final maxSide = 60.0 * scale;
@@ -3431,7 +3435,9 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                   ),
                 );
-              },
+                }),
+              ],
+            ),
             ),
           ),
           SizedBox(width: 8 * scale),
@@ -4443,6 +4449,7 @@ class _EditorScreenState extends State<EditorScreen>
                 Expanded(
                   child: ReorderableListView.builder(
                     scrollDirection: Axis.horizontal,
+                    scrollController: _layersScroll,
                     buildDefaultDragHandles: false,
                     itemCount: _layers.length,
                     // ignore: deprecated_member_use

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/widgets/scroll.dart';
 import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -37,6 +38,7 @@ class MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scrollBehavior: const DragScrollBehavior(),
       title: 'Design App',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,

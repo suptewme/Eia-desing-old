@@ -40,7 +40,7 @@ class HorizontalWheelScroll extends StatelessWidget {
         }
       },
       child: ScrollConfiguration(
-        behavior: const _DragScrollBehavior(),
+        behavior: const DragScrollBehavior(),
         child: SingleChildScrollView(
           controller: controller,
           scrollDirection: Axis.horizontal,
@@ -53,9 +53,13 @@ class HorizontalWheelScroll extends StatelessWidget {
   }
 }
 
-/// Разрешает перетаскивание горизонтальных списков мышью (на web/desktop).
-class _DragScrollBehavior extends MaterialScrollBehavior {
-  const _DragScrollBehavior();
+/// Разрешает перетаскивание списков мышью (на web/desktop).
+///
+/// На desktop/web Flutter по умолчанию НЕ скроллит списки перетаскиванием
+/// мышью, поэтому применяйте этот behavior ко всем прокручиваемым спискам
+/// и лентам, которые должны «драгаться» курсором.
+class DragScrollBehavior extends MaterialScrollBehavior {
+  const DragScrollBehavior();
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
