@@ -433,145 +433,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 120),
-              itemCount: projects.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (ctx, i) {
-                final p = projects[i];
-                final isProject = p.kind == ProjectKind.project;
-                final isSelected = _selected.contains(p.id);
-                return GestureDetector(
-                  onLongPress: () => _enterSelection(p.id),
-                  onTap: () {
-                    if (_selectionMode) {
-                      _toggleSelection(p.id);
-                    } else {
-                      _openEditor(p);
-                    }
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                          : theme.cardColor,
-                      border: isSelected
-                          ? Border.all(
-                              color: theme.colorScheme.primary,
-                              width: 2,
-                            )
-                          : null,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        if (_selectionMode) ...[
-                          Icon(
-                            isSelected
-                                ? Icons.check_circle
-                                : Icons.radio_button_unchecked,
-                            color: isSelected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.4),
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        _miniPreview(p),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    isProject
-                                        ? Icons.folder_outlined
-                                        : Icons.widgets_outlined,
-                                    size: 14,
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.5),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      p.name,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                isProject
-                                    ? '${p.orientationWidth}×${p.orientationHeight}  ·  ${_formatSize(p)}  ·  ${p.format.name.toUpperCase()}'
-                                    : '${_formatSize(p)}  ·  ${p.format.name.toUpperCase()}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.55),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  if (isProject) ...[
-                                    Icon(
-                                      _categoryIcon(p.category),
-                                      size: 11,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.45),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      _deviceLabel(p),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: theme.colorScheme.onSurface
-                                            .withValues(alpha: 0.45),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  Text(
-                                    _formatDate(p.createdAt),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.45),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (!_selectionMode) ...[
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () {
-                              _selected.add(p.id);
-                              _deleteSelected();
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.settings_outlined),
-                            onPressed: () => _openEditor(p),
-                          ),
-                        ],
-                      ],
-                    ),
+          : LayoutBuilder(
+              builder: (ctx, cons) {
+                final cols = cons.maxWidth >= 640 ? 3 : 2;
+                final pad = 12.0;
+                final cellW = (cons.maxWidth - pad * (cols + 1)) / cols;
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 120),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: cellW / (cellW * 1.25),
                   ),
+                  itemCount: projects.length,
+                  itemBuilder: (ctx, i) {
+                    final p = projects[i];
+                    final isSelected = _selected.contains(p.id);
+                    return _projectTile(p, isSelected);
+                  },
                 );
               },
             ),
@@ -579,6 +459,191 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: _selectionMode ? null : _fabBar(),
     );
   }
+
+  // ------------------------------------------------------------- Project card
+
+  Widget _projectTile(Project p, bool isSelected) {
+    final theme = Theme.of(context);
+    final isProject = p.kind == ProjectKind.project;
+    return GestureDetector(
+      onLongPress: () => _enterSelection(p.id),
+      onTap: () => _selectionMode ? _toggleSelection(p.id) : _openEditor(p),
+      child: Container(
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.colorScheme.primary.withValues(alpha: 0.12)
+              : theme.cardColor,
+          border: Border.all(
+            color: isSelected
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              children: [
+                Container(
+                  height: 110,
+                  alignment: Alignment.center,
+                  color: theme.scaffoldBackgroundColor,
+                  child: _previewLarge(p),
+                ),
+                if (_selectionMode)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Icon(
+                      isSelected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    ),
+                  ),
+                if (!_selectionMode)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert, size: 20),
+                      tooltip: tr('more_title'),
+                      onSelected: (v) {
+                        if (v == 'delete') {
+                          _selected.add(p.id);
+                          _deleteSelected();
+                        } else if (v == 'open') {
+                          _openEditor(p);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'open',
+                          child: Text(tr('settings')),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(tr('delete')),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        isProject
+                            ? Icons.folder_outlined
+                            : Icons.widgets_outlined,
+                        size: 14,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isProject
+                        ? '${p.orientationWidth}×${p.orientationHeight} · ${p.format.name.toUpperCase()}'
+                        : '${_formatSize(p)} · ${p.format.name.toUpperCase()}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatDate(p.createdAt),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _previewLarge(Project p) {
+    if (p.kind == ProjectKind.element) {
+      return Icon(
+        Icons.widgets_outlined,
+        size: 46,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+      );
+    }
+    final aspect = p.aspect;
+    const maxH = 84.0;
+    const maxW = 110.0;
+    var h = maxH;
+    var w = h * aspect;
+    if (w > maxW) {
+      w = maxW;
+      h = w / aspect;
+    }
+    Color color;
+    switch (p.bgColor) {
+      case BgColor.white:
+        color = Colors.white;
+        break;
+      case BgColor.black:
+        color = Colors.black;
+        break;
+      case BgColor.custom:
+        color = Color(p.customColor);
+        break;
+      case BgColor.transparent:
+        color = Colors.transparent;
+        break;
+    }
+    return Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.25),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5),
+        child: p.bgColor == BgColor.transparent
+            ? const Checkerboard(cell: 6)
+            : ColoredBox(color: color),
+      ),
+    );
+  }
+
+  // ----------------------------------------------------------- Bottom buttons
 
   Widget _fabBar() {
     return Row(
@@ -620,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -631,80 +696,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  String _deviceLabel(Project p) {
-    if (p.category == DeviceCategory.none) return tr('no_preset');
-    final m = deviceModels.firstWhere(
-      (d) => d.id == p.deviceModelId,
-      orElse: () => deviceModels.first,
-    );
-    return m.name;
-  }
-
-  IconData _categoryIcon(DeviceCategory c) {
-    switch (c) {
-      case DeviceCategory.phone:
-        return Icons.smartphone;
-      case DeviceCategory.tablet:
-        return Icons.tablet_mac;
-      case DeviceCategory.desktop:
-        return Icons.desktop_windows;
-      case DeviceCategory.none:
-        return Icons.crop_square;
-    }
-  }
-
-  Widget _miniPreview(Project p) {
-    if (p.kind == ProjectKind.element) {
-      return SizedBox(
-        width: 46,
-        height: 46,
-        child: Icon(
-          Icons.widgets_outlined,
-          size: 34,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-        ),
-      );
-    }
-
-    final aspect = p.aspect;
-    const maxSide = 46.0;
-    final w = aspect >= 1 ? maxSide : maxSide * aspect;
-    final h = aspect >= 1 ? maxSide / aspect : maxSide;
-
-    Color color;
-    switch (p.bgColor) {
-      case BgColor.white:
-        color = Colors.white;
-        break;
-      case BgColor.black:
-        color = Colors.black;
-        break;
-      case BgColor.custom:
-        color = Color(p.customColor);
-        break;
-      case BgColor.transparent:
-        color = Colors.transparent;
-        break;
-    }
-
-    return Container(
-      width: w,
-      height: h,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: p.bgColor == BgColor.transparent
-            ? const Checkerboard(cell: 5)
-            : ColoredBox(color: color),
       ),
     );
   }
