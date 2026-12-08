@@ -262,15 +262,55 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            // Панель-заголовок с названием приложения.
             _drawerGroup(
               children: [
-                _drawerTile(
-                  icon: Icons.auto_awesome,
-                  title: 'EiaDesign',
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _openInfoScreen(_InfoPage.about),
+                ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF3DDC84),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'E',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  title: const Text(
+                    'EiaDesign',
+                    style:
+                        TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    'v1.0.0',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
                 ),
               ],
+            ),
+            // Под ним — «Все настройки».
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.settings_outlined),
+                label: Text(tr('all_settings')),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: () => _openInfoScreen(_InfoPage.allSettings),
+              ),
             ),
             _drawerGroup(
               children: [
@@ -316,17 +356,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.settings_outlined),
-                label: Text(tr('all_settings')),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                ),
-                onPressed: () => _openInfoScreen(_InfoPage.allSettings),
-              ),
-            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),

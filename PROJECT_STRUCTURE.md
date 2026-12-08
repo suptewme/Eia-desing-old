@@ -5,7 +5,7 @@
 ```powershell
 cd C:\Users\minec\Desktop\eiadesing
 flutter pub get           # один раз после клонирования / смены зависимостей
-flutter run -d windows    # открыть окно на Windows (быстро)
+flutter run -d windows    # открыть окно на Windows (размер окна — как у телефона)
 # другие варианты:
 flutter run -d chrome                     # в браузере
 flutter run -d 0N14925I24108BA8           # на телефоне RMX3834 (Android)
@@ -13,54 +13,69 @@ flutter devices                           # посмотреть доступн�
 ```
 
 Горячие клавиши в консоли `flutter run`: `r` — hot reload, `R` — hot restart, `q` — выход.
-
 Если сборка странно падает: `flutter clean`, затем снова `flutter pub get` и `flutter run`.
+
+Проверка кода: `flutter analyze lib` (ошибок быть не должно).
 
 ---
 
 ## Карта проекта
 
-### lib/ — весь исходный код (5 файлов)
+### lib/core/ — общие модули (используются и меню, и редактором)
 
 | Файл | Что внутри |
 |---|---|
-| `lib/main.dart` | Точка входа. Читает тему/язык из `shared_preferences`, запускает `MyApp`, который держит `isDark`/`lang` и передаёт колбэки переключения в `HomeScreen`. |
-| `lib/models/project.dart` | Модели данных: `Project` (с `toJson`/`fromJson`), `DeviceModel` + список `deviceModels` (пресеты устройств), enum-ы `DeviceCategory`, `ProjectKind`, `ExportFormat`, `BgColor`. |
-| `lib/screens/home_screen.dart` | Экран «Мои проекты». Список проектов, мультивыбор (долгое нажатие), дублирование/удаление, создание проекта через bottom sheet (`_CreateProjectSheet`), создание папок на диске, локальные строки `_t` (ru/en), свой painter `_CheckerPainter`. |
-| `lib/screens/editor_screen.dart` | Весь редактор (большой файл). Модели `_Layer`, `_OrientationPage`, `_PageSnapshot`, `_GradStop`, `_EffectControl`, `_EffectGroup`. Состояние `_EditorScreenState`, строки `_trMap` (ru/en), панели (слои, настройки, эффекты, ориентации, фигуры, медиа, градиент), `_CanvasPainter` (рендер холста), undo/redo через `_UndoAction`. |
-| `lib/theme/app_theme.dart` | Две темы: `AppTheme.dark` (по умолчанию) и `AppTheme.light`. Основной акцент — зелёный `#3DDC84`. |
+| `lib/core/l10n.dart` | Единая локализация RU/EN (`L10n.tr(lang, key)`) для всех экранов. |
+| `lib/core/canvas/borders.dart` | `BorderMode` (`none`/`doubleBorder`/`outer`/`inner`) и `paintCanvasBorder(...)` — реальная внешняя/внутренняя обводка холста. |
+| `lib/core/widgets/checkerboard.dart` | `Checkerboard` — шахматка прозрачного фона (как в Alight Motion). |
+| `lib/core/widgets/scroll.dart` | `HorizontalWheelScroll` (колесо мыши + drag) и `DragScrollBehavior` (перетаскивание списков мышью на ПК). |
+
+### lib/screens/ — экраны
+
+| Файл | Что внутри |
+|---|---|
+| `lib/screens/home_screen.dart` | Главное меню: сетка проектов (2–3 в ряд), мультивыбор, карточка с меню, боковая панель (Настройки / EiaDesign / Все настройки / Обновления / Язык, Справка, О приложении / Сообщить о проблеме, Предложить функцию), внизу «Туториалы» и «Шаблоны», диалог создания (`_CreateProjectSheet` с анимированной панелью «Проект/Элемент»), информационные экраны. |
+| `lib/screens/editor_screen.dart` | Ядро редактора: модели `_Layer` / `_OrientationPage` / `_PageSnapshot` / эффекты, состояние `_EditorScreenState`, холст (`_CanvasPainter`), верхние панели, нижняя панель, слои, undo/redo. Панели и настройки вынесены в `editor_screen_panels.dart` (`part of`). |
+| `lib/screens/editor_screen_panels.dart` | Часть редактора (`extension _EditorPanels`): настройки/сброс, панели слоёв и ориентации, фигуры, медиа, параметры слоя, `_topPanel()`. |
+
+### lib/ — остальное
+
+| Файл | Что внутри |
+|---|---|
+| `lib/main.dart` | Точка входа: тема/язык из `shared_preferences`, `MaterialApp` с `DragScrollBehavior`, передаёт колбэки в `HomeScreen`. |
+| `lib/models/project.dart` | `Project` (`toJson`/`fromJson`), `DeviceModel` + `deviceModels`, enum-ы `DeviceCategory`, `ProjectKind`, `ExportFormat`, `BgColor`. |
+| `lib/theme/app_theme.dart` | `AppTheme.dark` (по умолчанию) и `AppTheme.light`, акцент `#3DDC84`. |
 
 ### Корень репозитория
 
 | Путь | Назначение |
 |---|---|
-| `pubspec.yaml` | Зависимости: `shared_preferences`, `flutter_colorpicker`, `path_provider`, `photo_manager`, `device_preview` (в коде не используется). |
-| `pubspec.lock` | Зафиксированные версии пакетов — не править вручную. |
+| `pubspec.yaml` | Зависимости: `shared_preferences`, `flutter_colorpicker`, `path_provider`, `photo_manager`. |
 | `analysis_options.yaml` | Правила линтера (`flutter_lints`). |
-| `web_entrypoint.dart` | Пустая заглушка, **не используется** — вход всегда `lib/main.dart`. |
-| `.dart_tool/`, `build/` | Генерируемые кэши и артефакты сборки — можно удалять, пересоздаются. |
-| `android/`, `ios/`, `macos/`, `linux/`, `windows/`, `web/` | Стандартные нативные «обёртки» Flutter. Менять только для разрешений/настроек платформы. |
+| `windows/runner/main.cpp` | Размер окна Windows — 393×852 (как iPhone 15 Pro). |
+| `android/`, `ios/`, `macos/`, `linux/`, `windows/`, `web/` | Стандартные оболочки Flutter. |
+| `.dart_tool/`, `build/` | Кэши и артефакты сборки. |
 
 ---
 
-## Поток данных кратко
+## Поток данных
 
-1. `main.dart` → читает prefs → `HomeScreen`.
-2. `HomeScreen` → список `Project` хранится в prefs по ключу `projects` (JSON) → тап по проекту → `EditorScreen(project: ...)`.
-3. `EditorScreen` → работает со своей локальной копией: `_pages` (страницы/ориентации) + `_layers` (main/frame/border). Undo-стек у каждой страницы.
+1. `main.dart` → prefs → `HomeScreen`.
+2. `HomeScreen` → список `Project` в prefs (`projects`, JSON) → тап по карточке → `EditorScreen(project: ...)`.
+3. `EditorScreen` → локальные `_pages` + `_layers` (main/frame/border) → кнопка «галочка» отдаёт обновлённый проект через `EditorScreen.onSave`, меню сохраняет его в prefs.
 
 ## Где что править (шпаргалка)
 
-- Добавить поле в проект → `lib/models/project.dart` (`Project`, `toJson`, `fromJson`).
-- Добавить пресет устройства → `deviceModels` в `lib/models/project.dart`.
-- Изменить экран списка проектов → `lib/screens/home_screen.dart`.
-- Холст/эффекты/панели редактора → `lib/screens/editor_screen.dart` (`_CanvasPainter` — отрисовка).
-- Тексты интерфейса → словари `_t` / `_trMap` (ищи по `'ru': {`).
-- Цвета/темы → `lib/theme/app_theme.dart`.
+- Тексты интерфейса → `lib/core/l10n.dart`.
+- Экран списка проектов и боковое меню → `lib/screens/home_screen.dart`.
+- Холст / эффекты / нижняя панель → `lib/screens/editor_screen.dart` (`_CanvasPainter` — отрисовка).
+- Панели, настройки, слои → `lib/screens/editor_screen_panels.dart`.
+- Поле проекта → `lib/models/project.dart` (`Project`, `toJson`, `fromJson`).
+- Цвета и темы → `lib/theme/app_theme.dart`.
 
 ## Известные ограничения
 
-- Изменения в редакторе пока **не сохраняются** обратно в проект/на диск.
-- Экспорт (PNG/JPG/WebP/PDF/SVG) — только выбор формата, сам экспорт не реализован.
-- Панель «Медиа» требует `photo_manager` → на Windows/Web не работает.
+- Экспорт (PNG/JPG/WebP/PDF/SVG) — пока только выбор формата.
+- Содержимое слоёв (фигуры) в проект не сериализуется — сохраняются размер, фон, рамка, формат.
+- Панель «Медиа» требует `photo_manager` → на Windows/Web показывает сообщение о недоступности.
 - На Android проекты пишутся в `/storage/emulated/0/eiaproject/`.
