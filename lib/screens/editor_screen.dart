@@ -4741,7 +4741,7 @@ class _EditorScreenState extends State<EditorScreen>
                       ],
                       if (l.type == 'border') ...[
                         Text(
-                            '${tr('mode')}: ${[tr('none'), tr('double'), tr('left'), tr('right')][l.borderMode]}'),
+                            '${tr('mode')}: ${[tr('none'), tr('double'), tr('fb_left'), tr('fb_right')][l.borderMode.clamp(0, 3)]}'),
                         Row(
                           children: [
                             for (int m = 0; m < 4; m++)
@@ -4765,8 +4765,8 @@ class _EditorScreenState extends State<EditorScreen>
                                       [
                                         tr('none'),
                                         tr('double'),
-                                        tr('left'),
-                                        tr('right'),
+                                        tr('fb_left'),
+                                        tr('fb_right'),
                                       ][m],
                                       style: const TextStyle(fontSize: 10),
                                     ),
@@ -6101,6 +6101,8 @@ class _CanvasPainter extends CustomPainter {
       }
     }
 
+    canvas.save();
+    canvas.clipRect(rect);
     if (frameOn && frameThickness > 0) {
       final fp = Paint()
         ..color = frameColor.withValues(alpha: frameOpacity)
@@ -6119,6 +6121,7 @@ class _CanvasPainter extends CustomPainter {
     }
     canvas.restore();
 
+    // Обводка рисуется ПОСЛЕ restore: внешняя часть больше не обрезается.
     if (frameBorderMode != 0 && frameBorderThickness > 0) {
       final bp = Paint()
         ..color = frameBorderColor.withValues(alpha: frameBorderOpacity);
